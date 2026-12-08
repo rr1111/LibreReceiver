@@ -1,4 +1,5 @@
 import * as Gtk from "@gtkx/gi/gtk";
+import * as Pango from "@gtkx/gi/pango";
 
 import {
   AdwApplication,
@@ -24,9 +25,8 @@ import {
 } from "./receiver/receiver-service.js";
 import { Artwork } from "./artwork.js";
 import { SongControls } from "./song-controls.js";
+import { MarqueeLabel } from "./marquee-label.js";
 
-// Keep the service outside React rendering so ordinary rerenders do not
-// create duplicate Connect hosts.
 const receiver = new ReceiverService();
 
 function formatTime(ms: number): string {
@@ -46,9 +46,6 @@ const MainWindow = () => {
 
   useEffect(() => {
     void receiver.start();
-
-    // Window close explicitly stops the service below. This cleanup also
-    // handles component unmounts during development.
     return () => receiver.stop();
   }, []);
 
@@ -87,7 +84,15 @@ const MainWindow = () => {
               >
                 <GtkImage
                   valign={Gtk.Align.CENTER}
-                  iconName={"audio-volume-high-symbolic"}
+                  iconName={
+                    state.remoteVolume <= 0
+                      ? "audio-volume-muted-symbolic"
+                      : state.remoteVolume <= 0.25
+                        ? "audio-volume-low-symbolic"
+                        : state.remoteVolume <= 0.75
+                          ? "audio-volume-medium-symbolic"
+                          : "audio-volume-high-symbolic"
+                  }
                 />
                 <GtkProgressBar
                   style={{
@@ -113,6 +118,7 @@ const MainWindow = () => {
           marginEnd={30}
           valign={Gtk.Align.CENTER}
           halign={Gtk.Align.CENTER}
+          hexpand={true}
         >
           <GtkBox halign={Gtk.Align.CENTER} marginBottom={16}>
             <Artwork
@@ -122,16 +128,25 @@ const MainWindow = () => {
             />
           </GtkBox>
 
-          <GtkLabel cssClasses={["title-1"]}>
-            {state.title || "Ready for Spotify"}
-          </GtkLabel>
+          <MarqueeLabel
+            text={state.title || "Ready for Spotify"}
+            cssClasses={["title-1"]}
+          />
 
-          <GtkLabel cssClasses={["title-3"]}>
-            {state.artist || state.deviceName}
-          </GtkLabel>
+          {state.artist ? (
+            <GtkLabel
+              label={state.artist}
+              cssClasses={["title-3"]}
+              ellipsize={Pango.EllipsizeMode.END}
+            />
+          ) : null}
 
           {state.album ? (
-            <GtkLabel cssClasses={["dim-label"]}>{state.album}</GtkLabel>
+            <GtkLabel
+              label={state.album}
+              cssClasses={["dim-label"]}
+              ellipsize={Pango.EllipsizeMode.END}
+            />
           ) : null}
 
           {state.error ? (

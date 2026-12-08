@@ -20,14 +20,20 @@
     },
     "allowScripts": {
         "@swc/core": true,
-        "esbuild": true
+        "esbuild": true,
+        "@lox-audioserver/node-librespot@0.5.1": true,
+        "speaker@0.5.5": true
     },
     "dependencies": {
+        "@gtkx/animated": "^2.1.0",
         "@gtkx/cairo": "^2.1.0",
         "@gtkx/css": "^2.1.0",
         "@gtkx/react": "^2.1.0",
         "@gtkx/runtime": "^2.1.0",
-        "react": "^19.3.1"
+        "@lox-audioserver/node-librespot": "file:../node-librespot",
+        "prettier": "^3.10.2",
+        "react": "^19.3.1",
+        "speaker": "0.5.5"
     },
     "devDependencies": {
         "@gtkx/cli": "^2.1.0",

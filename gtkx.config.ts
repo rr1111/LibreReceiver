@@ -1,6 +1,7 @@
 import { defineConfig } from "@gtkx/config";
 
 export default defineConfig({
+    libraries: ["Gst-1.0", "GstApp-1.0"],
     applicationId: "eu.rr1111.simplespot",
     applicationIcon: "data/icons",
     deploy: {

@@ -4,3 +4,5 @@ build/
 .gtkx/
 *.d.xml.ts
 *.log
+.receiver-state/credentials.json
+.receiver-state/device-id

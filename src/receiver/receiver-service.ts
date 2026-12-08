@@ -1,9 +1,11 @@
 import { readFileSync } from "node:fs";
+import { randomBytes } from "node:crypto";
 import { hostname } from "node:os";
 import path from "node:path";
 
 import {
   startConnectDeviceWithCredentials,
+  startZeroconfLogin,
   type ConnectEvent,
   type ConnectHandle,
 } from "@lox-audioserver/node-librespot";
@@ -13,6 +15,7 @@ import { VolumeController } from "../audio/volume-controller.js";
 
 export type ReceiverStatus =
   | "idle"
+  | "waiting"
   | "starting"
   | "ready"
   | "loading"
@@ -81,35 +84,33 @@ export class ReceiverService {
     process.env.PIPEWIRE_ALSA = `{ application.name = SimpleSpot node.name = ${streamNodeName} }`;
 
     this.update({
-      status: "starting",
+      status: "waiting",
       error: null,
     });
 
     try {
-      const stateDir = path.join(process.cwd(), ".receiver-state");
+      const deviceId = randomBytes(20).toString("hex");
 
-      const deviceId = readFileSync(
-        path.join(stateDir, "device-id"),
-        "utf8",
-      ).trim();
-
-      if (!deviceId) throw new Error("Saved device ID is empty.");
-
-      const saved: unknown = JSON.parse(
-        readFileSync(path.join(stateDir, "credentials.json"), "utf8"),
+      const pairingResult = await startZeroconfLogin(
+        deviceId,
+        this.state.deviceName,
+        300_000,
       );
 
-      if (
-        typeof saved !== "object" ||
-        saved === null ||
-        !("credentialsJson" in saved) ||
-        typeof saved.credentialsJson !== "string"
-      ) {
-        throw new Error("Saved pairing result has no credentialsJson string.");
+      if (generation !== this.generation) return;
+
+      const credentialsJson = pairingResult.credentialsJson;
+
+      if (typeof credentialsJson !== "string" || !credentialsJson) {
+        throw new Error("Pairing returned no credentials JSON.");
       }
 
-      const credentialsJson = saved.credentialsJson;
       JSON.parse(credentialsJson);
+
+      this.update({
+        status: "starting",
+        error: null,
+      });
 
       const sink = new SpeakerSink((error) => {
         if (generation !== this.generation) return;
@@ -117,9 +118,7 @@ export class ReceiverService {
       });
 
       this.streamVolume = new VolumeController(streamNodeName);
-
       this.sink = sink;
-
       this.streamVolume.setVolume(this.state.remoteVolume);
 
       const startedHost = await startConnectDeviceWithCredentials(
@@ -141,8 +140,6 @@ export class ReceiverService {
         },
       );
 
-      // The window may have closed or the sink may have failed while
-      // native host startup was pending.
       if (generation !== this.generation) {
         startedHost.shutdown();
         return;
@@ -150,7 +147,6 @@ export class ReceiverService {
 
       this.host = startedHost;
 
-      // Don't overwrite a playback event that arrived during startup.
       if (this.state.status === "starting") {
         this.update({ status: "ready" });
       }

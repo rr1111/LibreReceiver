@@ -100,7 +100,7 @@ async function decodeArtwork(
   bytes: Uint8Array,
   cancellable: Gio.Cancellable,
 ): Promise<Gdk.Texture> {
-  const directory = await mkdtemp(join(tmpdir(), "simplespot-artwork-"));
+  const directory = await mkdtemp(join(tmpdir(), "libreconnect-artwork-"));
   const filename = join(directory, "cover");
 
   try {
@@ -146,7 +146,6 @@ function useArtwork(url: string | null): Gdk.Texture | null {
   const [loaded, setLoaded] = useState<LoadedArtwork | null>(null);
 
   useEffect(() => {
-    // Release the previous texture even when the new URL is null.
     setLoaded(null);
 
     if (!url) return;
@@ -203,9 +202,10 @@ export function Artwork({
   const texture = useArtwork(url);
   const reducedMotion = useReducedMotion();
 
-  const { scale, brightness } = useSpring({
+  const { scale, brightness, glow } = useSpring({
     scale: paused ? 0.88 : 1,
     brightness: paused ? 0.5 : 1,
+    glow: paused ? 0 : 1,
     config: {
       tension: 240,
       friction: 28,
@@ -231,12 +231,14 @@ export function Artwork({
           alternativeText={album ? `Artwork for ${album}` : "Album artwork"}
           style={{
             borderRadius: "16px",
-            boxShadow:
-              "inset 0 0 0 1px rgba(255, 255, 255, 0.08), " +
-              "0 2px 6px rgba(0, 0, 0, 0.18), " +
-              "0 12px 28px rgba(0, 0, 0, 0.22), " +
-              "0 0 24px 4px color-mix(in srgb, var(--accent-bg-color) 35%, transparent), " +
-              "0 0 48px 8px color-mix(in srgb, var(--accent-bg-color) 18%, transparent)",
+            boxShadow: glow.to(
+              (value) =>
+                "inset 0 0 0 1px rgba(255, 255, 255, 0.08), " +
+                "0 2px 6px rgba(0, 0, 0, 0.18), " +
+                "0 12px 28px rgba(0, 0, 0, 0.22), " +
+                `0 0 24px 4px alpha(var(--accent-bg-color), ${value * 0.35}), ` +
+                `0 0 48px 8px alpha(var(--accent-bg-color), ${value * 0.18})`,
+            ),
             transform: scale.to((value) => `scale(${value})`),
             filter: brightness.to((value) => `brightness(${value})`),
           }}

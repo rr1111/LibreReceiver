@@ -7,6 +7,7 @@ import {
   GtkStack,
   GtkStackPage,
 } from "@gtkx/jsx/gtk";
+import { t } from "@gtkx/i18n";
 
 export function SongControls({
   sensitive,
@@ -27,14 +28,14 @@ export function SongControls({
         hexpand={true}
         cssClasses={["pill"]}
         iconName={"media-skip-backward-symbolic"}
-        tooltipText={"Previous"}
+        tooltipText={t("Previous")}
         onClicked={onPrev}
       />
       <GtkButton
         widthRequest={128}
         hexpand={true}
         cssClasses={["pill", "accent"]}
-        tooltipText={paused ? "Play" : "Pause"}
+        tooltipText={paused ? t("Play") : t("Pause")}
         onClicked={onPause}
       >
         <GtkStack
@@ -54,7 +55,7 @@ export function SongControls({
         hexpand={true}
         cssClasses={["pill"]}
         iconName={"media-skip-forward-symbolic"}
-        tooltipText={"Skip"}
+        tooltipText={t("Skip")}
         onClicked={onNext}
       />
     </GtkBox>

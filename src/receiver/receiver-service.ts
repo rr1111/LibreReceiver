@@ -1,7 +1,5 @@
-import { readFileSync } from "node:fs";
 import { randomBytes } from "node:crypto";
 import { hostname } from "node:os";
-import path from "node:path";
 
 import {
   startConnectDeviceWithCredentials,
@@ -10,8 +8,7 @@ import {
   type ConnectHandle,
 } from "@lox-audioserver/node-librespot";
 
-import { SpeakerSink, type AudioSink } from "../audio/speaker-sink.js";
-import { VolumeController } from "../audio/volume-controller.js";
+import { GStreamerSink, type AudioSink } from "../audio/gstreamer-sink.js";
 
 export type ReceiverStatus =
   | "idle"
@@ -42,7 +39,7 @@ type Listener = (state: ReceiverState) => void;
 
 const initialState = (): ReceiverState => ({
   status: "idle",
-  deviceName: `SimpleSpot on ${hostname()}`,
+  deviceName: `LibreConnect on ${hostname()}`,
   title: "",
   artist: "",
   album: "",
@@ -61,8 +58,7 @@ export class ReceiverService {
   private sink: AudioSink | null = null;
   private generation = 0;
   private starting = false;
-
-  private streamVolume: VolumeController | null = null;
+  private cancelled = false;
 
   getState(): ReceiverState {
     return this.state;
@@ -74,14 +70,16 @@ export class ReceiverService {
     return () => this.listeners.delete(listener);
   }
 
+  isAvailable(): boolean {
+    return this.host !== null;
+  }
+
   async start(): Promise<void> {
+    this.cancelled = false;
     if (this.host || this.starting) return;
 
     this.starting = true;
     const generation = ++this.generation;
-
-    const streamNodeName = `simplespot-${process.pid}`;
-    process.env.PIPEWIRE_ALSA = `{ application.name = SimpleSpot node.name = ${streamNodeName} }`;
 
     this.update({
       status: "waiting",
@@ -96,6 +94,7 @@ export class ReceiverService {
         this.state.deviceName,
         300_000,
       );
+      if (this.cancelled || generation !== this.generation) return;
 
       if (generation !== this.generation) return;
 
@@ -112,14 +111,13 @@ export class ReceiverService {
         error: null,
       });
 
-      const sink = new SpeakerSink((error) => {
+      const sink = new GStreamerSink((error) => {
         if (generation !== this.generation) return;
-        this.stopWithError(error);
+        void this.stopWithError(error);
       });
 
-      this.streamVolume = new VolumeController(streamNodeName);
       this.sink = sink;
-      this.streamVolume.setVolume(this.state.remoteVolume);
+      sink.setGain(this.state.remoteVolume);
 
       const startedHost = await startConnectDeviceWithCredentials(
         credentialsJson,
@@ -141,11 +139,13 @@ export class ReceiverService {
       );
 
       if (generation !== this.generation) {
-        startedHost.shutdown();
+        void startedHost.shutdown();
         return;
       }
 
       this.host = startedHost;
+
+      this.update(this.state.status === "starting" ? { status: "ready" } : {});
 
       if (this.state.status === "starting") {
         this.update({ status: "ready" });
@@ -175,9 +175,10 @@ export class ReceiverService {
     this.command(() => this.host?.prev());
   }
 
-  stop(): void {
+  async stop(): Promise<void> {
     ++this.generation;
-    this.releaseResources();
+    this.cancelled = true;
+    await this.releaseResources();
 
     this.update({
       status: "stopped",
@@ -191,9 +192,10 @@ export class ReceiverService {
     });
   }
 
-  private stopWithError(error: Error): void {
+  private async stopWithError(error: Error): Promise<void> {
     ++this.generation;
-    this.releaseResources();
+    this.cancelled = true;
+    await this.releaseResources();
 
     this.update({
       status: "error",
@@ -201,24 +203,24 @@ export class ReceiverService {
     });
   }
 
-  private releaseResources(): void {
+  private async releaseResources(): Promise<void> {
     const host = this.host;
     const sink = this.sink;
-    const streamVolume = this.streamVolume;
 
     this.host = null;
     this.sink = null;
-    this.streamVolume = null;
-
-    streamVolume?.close();
 
     try {
-      host?.shutdown();
+      await host?.shutdown();
     } catch (error) {
       console.error("[receiver] Host shutdown failed:", error);
     }
 
-    sink?.close();
+    try {
+      sink?.close();
+    } catch (error) {
+      console.error("[receiver] Sink close failed:", error);
+    }
   }
 
   private command(fn: () => void): void {
@@ -236,7 +238,7 @@ export class ReceiverService {
           const remoteVolume = Math.max(0, Math.min(1, event.volume / 65_535));
 
           this.update({ remoteVolume });
-          this.streamVolume?.setVolume(remoteVolume);
+          this.sink?.setGain(remoteVolume);
         }
         break;
       case "loading":

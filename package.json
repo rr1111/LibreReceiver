@@ -1,49 +1,50 @@
 {
-    "name": "simplespot",
-    "version": "0.0.1",
-    "private": true,
-    "description": "A Linux application built with GTKX",
-    "license": "MIT",
-    "author": "Rey <45209447+rr1111@users.noreply.github.com>",
-    "type": "module",
-    "engines": {
-        "node": ">=26.7.0"
-    },
-    "scripts": {
-        "dev": "gtkx dev",
-        "build": "gtkx build",
-        "codegen": "gtkx codegen",
-        "test": "vitest run",
-        "typecheck": "gtkx codegen && tsc",
-        "start": "node dist/bundle.mjs",
-        "deploy": "gtkx deploy"
-    },
-    "allowScripts": {
-        "@swc/core": true,
-        "esbuild": true,
-        "@lox-audioserver/node-librespot@0.5.1": true,
-        "speaker@0.5.5": true
-    },
-    "dependencies": {
-        "@gtkx/animated": "^2.1.0",
-        "@gtkx/cairo": "^2.1.0",
-        "@gtkx/css": "^2.1.0",
-        "@gtkx/react": "^2.1.0",
-        "@gtkx/runtime": "^2.1.0",
-        "@lox-audioserver/node-librespot": "file:../node-librespot",
-        "prettier": "^3.10.2",
-        "react": "^19.3.1",
-        "speaker": "0.5.5"
-    },
-    "devDependencies": {
-        "@gtkx/cli": "^2.1.0",
-        "@gtkx/config": "^2.1.0",
-        "@gtkx/mcp": "^2.1.0",
-        "@gtkx/testing": "^2.1.0",
-        "@types/node": "^26.6.11",
-        "@types/react": "^19.3.3",
-        "typescript": "^6.0.3",
-        "vite": "^8.4.2",
-        "vitest": "^5.1.2"
-    }
+  "name": "libreconnect",
+  "version": "0.0.1",
+  "private": true,
+  "description": "A Linux application built with GTKX",
+  "license": "MIT",
+  "author": "Rey <45209447+rr1111@users.noreply.github.com>",
+  "type": "module",
+  "engines": {
+    "node": ">=26.7.0"
+  },
+  "scripts": {
+    "dev": "gtkx dev",
+    "build": "gtkx build",
+    "codegen": "gtkx codegen",
+    "test": "vitest run",
+    "typecheck": "gtkx codegen && tsc",
+    "start": "node dist/bundle.mjs",
+    "deploy": "gtkx deploy"
+  },
+  "allowScripts": {
+    "@swc/core": true,
+    "esbuild": true,
+    "@lox-audioserver/node-librespot@0.5.1": true,
+    "speaker@0.5.5": true
+  },
+  "dependencies": {
+    "@gtkx/animated": "^2.1.0",
+    "@gtkx/cairo": "^2.1.0",
+    "@gtkx/css": "^2.1.0",
+    "@gtkx/i18n": "^2.1.0",
+    "@gtkx/react": "^2.1.0",
+    "@gtkx/runtime": "^2.1.0",
+    "@lox-audioserver/node-librespot": "file:../node-librespot",
+    "prettier": "^3.10.2",
+    "react": "^19.3.1",
+    "speaker": "0.5.5"
+  },
+  "devDependencies": {
+    "@gtkx/cli": "^2.1.0",
+    "@gtkx/config": "^2.1.0",
+    "@gtkx/mcp": "^2.1.0",
+    "@gtkx/testing": "^2.1.0",
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "typescript": "^6.0.3",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
+  }
 }

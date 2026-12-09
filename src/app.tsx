@@ -1,44 +1,39 @@
 import * as Gtk from "@gtkx/gi/gtk";
-import * as Pango from "@gtkx/gi/pango";
 
 import {
   AdwApplication,
   AdwApplicationWindow,
   AdwHeaderBar,
   AdwToolbarView,
+  AdwStatusPage,
 } from "@gtkx/jsx/adw";
 
 import {
   GtkBox,
   GtkButton,
-  GtkLabel,
   GtkProgressBar,
   GtkImage,
+  GtkStack,
+  GtkStackPage,
 } from "@gtkx/jsx/gtk";
 
 import { quit } from "@gtkx/react";
+import { t } from "@gtkx/i18n";
 import { useEffect, useState } from "react";
 
 import {
   ReceiverService,
   type ReceiverState,
 } from "./receiver/receiver-service.js";
-import { Artwork } from "./artwork.js";
-import { SongControls } from "./song-controls.js";
-import { MarqueeLabel } from "./marquee-label.js";
+import { Player } from "./player.js";
+import { AboutDialog } from "./about-dialog.js";
+import { startMpris } from "./audio/mpris-service.js";
 
 const receiver = new ReceiverService();
 
-function formatTime(ms: number): string {
-  const totalSeconds = Math.floor(Math.max(0, ms) / 1_000);
-  const minutes = Math.floor(totalSeconds / 60);
-  const seconds = totalSeconds % 60;
-
-  return `${minutes}:${seconds.toString().padStart(2, "0")}`;
-}
-
 const MainWindow = () => {
   const [state, setState] = useState<ReceiverState>(receiver.getState());
+  const [showAbout, setShowAbout] = useState(false);
 
   useEffect(() => {
     return receiver.subscribe(setState);
@@ -46,36 +41,35 @@ const MainWindow = () => {
 
   useEffect(() => {
     void receiver.start();
-    return () => receiver.stop();
+    return () => {
+      void receiver.stop();
+    };
   }, []);
 
-  const canControl =
-    state.status === "ready" ||
-    state.status === "loading" ||
-    state.status === "playing" ||
-    state.status === "paused" ||
-    state.status === "stopped";
-
-  const isPlaying = state.status === "playing";
-
-  const progress =
-    state.durationMs != null && state.durationMs > 0
-      ? Math.max(0, Math.min(1, state.positionMs / state.durationMs))
-      : 0;
+  useEffect(() => {
+    return startMpris(receiver);
+  }, []);
 
   return (
     <AdwApplicationWindow
-      title="SimpleSpot"
-      defaultWidth={460}
+      title="LibreConnect"
+      defaultWidth={400}
       defaultHeight={380}
       onCloseRequest={() => {
-        receiver.stop();
+        void receiver.stop().finally(() => process.exit(0));
         quit();
+        return true;
       }}
     >
       <AdwToolbarView
         top={
           <AdwHeaderBar
+            start={
+              <GtkButton
+                iconName={"help-about-symbolic"}
+                onClicked={() => setShowAbout(true)}
+              />
+            }
             end={
               <GtkBox
                 spacing={8}
@@ -109,79 +103,28 @@ const MainWindow = () => {
           />
         }
       >
-        <GtkBox
-          orientation={Gtk.Orientation.VERTICAL}
-          spacing={16}
-          marginTop={30}
-          marginBottom={30}
-          marginStart={30}
-          marginEnd={30}
-          valign={Gtk.Align.CENTER}
-          halign={Gtk.Align.CENTER}
-          hexpand={true}
+        {showAbout ? <AboutDialog onClose={() => setShowAbout(false)} /> : null}
+        <GtkStack
+          visibleChildName={
+            state.status === "waiting" || state.status === "stopped"
+              ? "waiting"
+              : "player"
+          }
+          transitionType={Gtk.StackTransitionType.CROSSFADE}
+          transitionDuration={250}
+          marginTop={16}
         >
-          <GtkBox halign={Gtk.Align.CENTER} marginBottom={16}>
-            <Artwork
-              paused={!isPlaying}
-              url={state.coverUrl}
-              album={state.album}
+          <GtkStackPage name="waiting">
+            <AdwStatusPage
+              title={t("Waiting for connection")}
+              description={t("Connect to: ") + state.deviceName}
+              iconName={"network-wireless-connected-symbolic"}
             />
-          </GtkBox>
-
-          <MarqueeLabel
-            text={state.title || "Ready for Spotify"}
-            cssClasses={["title-1"]}
-          />
-
-          {state.artist ? (
-            <GtkLabel
-              label={state.artist}
-              cssClasses={["title-3"]}
-              ellipsize={Pango.EllipsizeMode.END}
-            />
-          ) : null}
-
-          {state.album ? (
-            <GtkLabel
-              label={state.album}
-              cssClasses={["dim-label"]}
-              ellipsize={Pango.EllipsizeMode.END}
-            />
-          ) : null}
-
-          {state.error ? (
-            <GtkLabel wrap>{`Error: ${state.error}`}</GtkLabel>
-          ) : null}
-
-          <SongControls
-            sensitive={canControl}
-            paused={!isPlaying}
-            onPause={() => (isPlaying ? receiver.pause() : receiver.play())}
-            onNext={() => receiver.next()}
-            onPrev={() => receiver.previous()}
-          />
-
-          <GtkBox orientation={Gtk.Orientation.VERTICAL} spacing={6} hexpand>
-            <GtkProgressBar fraction={progress} hexpand />
-
-            <GtkBox orientation={Gtk.Orientation.HORIZONTAL} hexpand>
-              <GtkLabel
-                label={formatTime(state.positionMs)}
-                xalign={0}
-                hexpand
-              />
-
-              <GtkLabel
-                label={
-                  state.durationMs == null
-                    ? "--:--"
-                    : formatTime(state.durationMs)
-                }
-                xalign={1}
-              />
-            </GtkBox>
-          </GtkBox>
-        </GtkBox>
+          </GtkStackPage>
+          <GtkStackPage name="player">
+            <Player state={state} receiver={receiver} />
+          </GtkStackPage>
+        </GtkStack>
       </AdwToolbarView>
     </AdwApplicationWindow>
   );
